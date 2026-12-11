@@ -1,5 +1,5 @@
 import { Routes, Route, useNavigate, Navigate } from 'react-router'
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { DownloadProvider } from '@/contexts/DownloadContext'
 import { LibraryProvider } from '@/contexts/LibraryContext'
@@ -12,6 +12,7 @@ import Layout from '@/components/common/Layout'
 import { usePendingGameLaunch } from '@/hooks/usePendingGameLaunch'
 import { useDeepLink } from '@/hooks/useDeepLink'
 import InstallModPage from '@/pages/InstallModPage'
+import { resolveAppearance, applyAppearance } from '@/lib/theme'
 
 // Pages
 import Home from '@/pages/Home'
@@ -86,6 +87,13 @@ function DeepLinkHandler() {
 
 export default function App() {
     console.log('App rendering');
+
+    useEffect(() => {
+        window.electronAPI?.getGlobalSettings().then((settings) => {
+            applyAppearance(resolveAppearance(settings));
+        });
+    }, []);
+
     return (
         <AuthProvider>
             <LibraryProvider>

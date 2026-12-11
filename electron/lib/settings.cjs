@@ -6,6 +6,10 @@
 
 const SETTINGS_DEFAULTS = {
     // interface
+    appearanceTheme: 'dark',
+    accentColor: 'amber',
+    interfaceScale: 100,
+    animationsEnabled: true,
     discordRPCEnabled: true,
     autoUpdateEnabled: true,
     autoRedirectToDownloads: true,

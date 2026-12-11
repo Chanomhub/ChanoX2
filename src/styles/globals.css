@@ -4,26 +4,47 @@
 
 @layer base {
   :root {
+    --accent-h: 38;
     --background: 30 15% 9%;
     --foreground: 40 20% 95%;
     --card: 30 12% 13%;
     --card-foreground: 40 20% 95%;
     --popover: 30 12% 15%;
     --popover-foreground: 40 20% 95%;
-    --primary: 38 92% 52%;
+    --primary: var(--accent-h) 92% 52%;
     --primary-foreground: 30 20% 10%;
     --secondary: 30 10% 18%;
     --secondary-foreground: 40 20% 90%;
     --muted: 30 10% 16%;
     --muted-foreground: 35 12% 65%;
-    --accent: 38 92% 52%;
+    --accent: var(--accent-h) 92% 52%;
     --accent-foreground: 30 20% 10%;
     --destructive: 0 75% 55%;
     --destructive-foreground: 0 0% 100%;
     --border: 30 10% 21%;
     --input: 30 10% 23%;
-    --ring: 38 92% 52%;
+    --ring: var(--accent-h) 92% 52%;
     --radius: 0.625rem;
+  }
+
+  /* Settings > Appearance: true black */
+  :root[data-theme='black'] {
+    --background: 0 0% 0%;
+    --card: 0 0% 5%;
+    --popover: 0 0% 6%;
+    --secondary: 0 0% 11%;
+    --muted: 0 0% 10%;
+    --muted-foreground: 0 0% 62%;
+    --border: 0 0% 17%;
+    --input: 0 0% 19%;
+  }
+
+  /* Settings > Appearance: animations off */
+  :root[data-anim='off'] *,
+  :root[data-anim='off'] *::before,
+  :root[data-anim='off'] *::after {
+    transition: none !important;
+    animation: none !important;
   }
 
   * {

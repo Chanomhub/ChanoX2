@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
     User, Settings as SettingsIcon, HardDrive, MonitorCog, Bell, Shield,
     ChevronLeft, Check, Loader2, ExternalLink, FolderOpen, Trash2, EyeOff,
-    Search, ArrowUpDown, Languages, Sparkles, Send, Github
+    Search, ArrowUpDown, Languages, Sparkles, Send, Github, Palette
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,6 +20,7 @@ import { LingoSettings } from './settings/LingoSettings';
 import { ReleaseNotesDialog } from '@/components/common/ReleaseNotesDialog';
 import { useLibrary } from '@/contexts/LibraryContext';
 import { getCoverImageSrc } from '@/lib/coverImage';
+import { THEMES, ACCENTS, SCALES, resolveAppearance, applyAppearance, type Appearance } from '@/lib/theme';
 
 // shadcn components
 import { Button } from '@/components/ui/Button';
@@ -384,6 +385,133 @@ function GeneralSection() {
                                 <DevModeModelSection />
                             )}
                         </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
+
+// Appearance Section (Settings > Appearance)
+function AppearanceSection() {
+    const { t } = useTranslation();
+    const stored = useRef<Record<string, unknown>>({});
+    const [app, setApp] = useState<Appearance>(() => resolveAppearance(undefined));
+
+    useEffect(() => {
+        window.electronAPI?.getGlobalSettings().then((settings) => {
+            stored.current = settings ?? {};
+            setApp(resolveAppearance(stored.current));
+        });
+    }, []);
+
+    // Sends only the changed key: save-global-settings merges it over the file on disk,
+    // so no read-modify-write here (that race lost clicks when two landed quickly).
+    const update = async (patch: Record<string, unknown>) => {
+        stored.current = { ...stored.current, ...patch };
+        const resolved = resolveAppearance(stored.current);
+        setApp(resolved);
+        applyAppearance(resolved);
+        await window.electronAPI?.saveGlobalSettings(patch);
+    };
+
+    return (
+        <div>
+            <SectionHeader title={t('settings.appearance', 'Appearance')} />
+            <Card className="bg-chanox-surface border-chanox-border mb-4">
+                <CardContent className="pt-6 space-y-6">
+                    <div>
+                        <Label className="text-zinc-100 font-medium text-sm">{t('settings.appearance.theme', 'Theme')}</Label>
+                        <div className="grid grid-cols-2 gap-3 mt-2">
+                            {THEMES.map((theme) => (
+                                <button
+                                    key={theme}
+                                    onClick={() => update({ appearanceTheme: theme })}
+                                    className={cn(
+                                        'flex items-center gap-3 rounded-lg border p-3 text-left transition-colors',
+                                        app.theme === theme
+                                            ? 'border-primary bg-primary/10'
+                                            : 'border-chanox-border hover:border-zinc-600'
+                                    )}
+                                >
+                                    <span
+                                        className={cn('h-9 w-9 rounded-md border border-zinc-700 shrink-0',
+                                            theme === 'black' ? 'bg-black' : 'bg-[hsl(30_15%_9%)]')}
+                                    >
+                                        <span className="block h-2 w-full mt-6 rounded-b-md" style={{ background: `hsl(${app.accentHue} 92% 52%)` }} />
+                                    </span>
+                                    <span className="text-sm text-zinc-100">
+                                        {t(`settings.appearance.theme.${theme}`, theme === 'black' ? 'True black' : 'Warm dark')}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div>
+                        <Label className="text-zinc-100 font-medium text-sm">{t('settings.appearance.accent', 'Accent colour')}</Label>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                            {ACCENTS.map((accent) => (
+                                <button
+                                    key={accent.id}
+                                    onClick={() => update({ accentColor: accent.id })}
+                                    title={accent.id}
+                                    aria-label={accent.id}
+                                    aria-pressed={app.accent === accent.id}
+                                    className={cn(
+                                        'h-8 w-8 rounded-full border-2',
+                                        app.accent === accent.id ? 'border-zinc-100' : 'border-transparent'
+                                    )}
+                                    style={{ background: `hsl(${accent.hue} 92% 52%)` }}
+                                />
+                            ))}
+                        </div>
+                    </div>
+
+                    <div>
+                        <Label className="text-zinc-100 font-medium text-sm">{t('settings.appearance.scale', 'Interface size')}</Label>
+                        <p className="text-zinc-500 text-xs mt-1">
+                            {t('settings.appearance.scale_desc', 'Everything gets bigger or smaller, not only the text.')}
+                        </p>
+                        <div className="flex gap-2 mt-2">
+                            {SCALES.map((scale) => (
+                                <Button
+                                    key={scale}
+                                    size="sm"
+                                    variant={app.scale === scale ? 'default' : 'outline'}
+                                    onClick={() => update({ interfaceScale: scale })}
+                                >
+                                    {scale}%
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="flex items-start justify-between pt-4 border-t border-zinc-800/80">
+                        <div className="flex-1 pr-4">
+                            <Label htmlFor="animations" className="text-zinc-100 font-medium cursor-pointer text-sm">
+                                {t('settings.appearance.animations', 'Animations')}
+                            </Label>
+                            <p className="text-zinc-500 text-xs mt-1">
+                                {t('settings.appearance.animations_desc', 'Off: nothing slides or fades in the app.')}
+                            </p>
+                        </div>
+                        <Checkbox
+                            id="animations"
+                            checked={app.animations}
+                            onCheckedChange={(checked) => update({ animationsEnabled: checked === true })}
+                        />
+                    </div>
+
+                    <div className="pt-2">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => update({ appearanceTheme: 'dark', accentColor: 'amber', interfaceScale: 100, animationsEnabled: true })}
+                        >
+                            {t('settings.appearance.reset', 'Reset to default')}
+                        </Button>
                     </div>
                 </CardContent>
             </Card>
@@ -1130,6 +1258,7 @@ function SecuritySection() {
 // Main Settings Page
 export default function Settings() {
     const navigate = useNavigate();
+    const { t } = useTranslation();
     const { activeSection, setActiveSection } = useSettingsStore();
 
     const isLinux = window.navigator.platform.toLowerCase().includes('linux');
@@ -1138,6 +1267,7 @@ export default function Settings() {
     const sidebarItems: { id: SettingsSection; label: string; icon: React.ReactNode; group: string }[] = [
         { id: 'account', label: 'Account', icon: <User size={18} />, group: 'PREFERENCES' },
         { id: 'general', label: 'General', icon: <SettingsIcon size={18} />, group: 'PREFERENCES' },
+        { id: 'appearance', label: t('settings.appearance', 'Appearance'), icon: <Palette size={18} />, group: 'PREFERENCES' },
         { id: 'storage', label: 'Storage', icon: <HardDrive size={18} />, group: 'PREFERENCES' },
         ...(isLinux ? [{ id: 'linux' as const, label: 'Linux', icon: <MonitorCog size={18} />, group: 'PREFERENCES' }] : []),
         ...(isMac ? [{ id: 'mac' as const, label: 'MacOS', icon: <MonitorCog size={18} />, group: 'PREFERENCES' }] : []),
@@ -1153,6 +1283,8 @@ export default function Settings() {
                 return <AccountSection />;
             case 'general':
                 return <GeneralSection />;
+            case 'appearance':
+                return <AppearanceSection />;
             case 'storage':
                 return <StorageSection />;
             case 'linux':

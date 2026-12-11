@@ -44,3 +44,4 @@ test('mergeSettings tolerates a missing or broken settings file', () => {
   assert.equal(out.autoUpdateEnabled, false);
   assert.equal(out.nsfwFilterEnabled, SETTINGS_DEFAULTS.nsfwFilterEnabled);
 });
+
