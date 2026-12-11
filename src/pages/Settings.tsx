@@ -1119,10 +1119,33 @@ function StorageSection() {
 
 // Notifications Section
 function NotificationsSection() {
+    const { t } = useTranslation();
     const { notifications, deleteAllNotifications, markAsRead, deleteNotification } = useNotification();
+    const { settings, update } = useGlobalSettings();
 
     return (
         <div>
+            <SectionHeader title={t('settings.notifications.desktop', 'Desktop notifications')} />
+            <Card className="bg-chanox-surface border-chanox-border mb-6">
+                <CardContent className="pt-6">
+                    <div className="flex items-start justify-between">
+                        <div className="flex-1 pr-4">
+                            <Label htmlFor="desktop-notifications" className="text-zinc-100 font-medium cursor-pointer text-sm">
+                                {t('settings.notifications.desktop_show', 'Show a system notification')}
+                            </Label>
+                            <p className="text-zinc-500 text-xs mt-1">
+                                {t('settings.notifications.desktop_desc', 'Pops up when a new notification arrives while the app is in the background.')}
+                            </p>
+                        </div>
+                        <Checkbox
+                            id="desktop-notifications"
+                            checked={settings.desktopNotificationsEnabled !== false}
+                            onCheckedChange={(checked) => update({ desktopNotificationsEnabled: checked === true })}
+                        />
+                    </div>
+                </CardContent>
+            </Card>
+
             <SectionHeader title="Notifications History" />
 
             <Card className="bg-chanox-surface border-chanox-border">

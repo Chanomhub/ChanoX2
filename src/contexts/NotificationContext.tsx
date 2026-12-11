@@ -7,11 +7,11 @@ import {
     markAllAsRead as apiMarkAllAsRead,
     deleteNotification as apiDeleteNotification,
     deleteAllNotifications as apiDeleteAllNotifications,
-    Notification
+    Notification as AppNotification
 } from '../libs/api/notifications';
 
 interface NotificationContextType {
-    notifications: Notification[];
+    notifications: AppNotification[];
     unreadCount: number;
     loading: boolean;
     markAsRead: (id: number) => Promise<void>;
@@ -26,7 +26,7 @@ const NotificationContext = createContext<NotificationContextType | undefined>(u
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
     const { user, token, loading: authLoading, refreshSession } = useAuth();
-    const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [notifications, setNotifications] = useState<AppNotification[]>([]);
     const [unreadCount, setUnreadCount] = useState(0);
     const [loading, setLoading] = useState(false);
     const [isConnected, setIsConnected] = useState(false);
@@ -109,13 +109,23 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
             // Assuming the event name is 'notification'. 
             // If the user said "WebSocketGateway", exact implementation depends on backend.
             // A common pattern in NestJS Gateways is `emit('notification', payload)`
-            socketRef.current.on('notification', (newNotification: Notification) => {
+            socketRef.current.on('notification', (newNotification: AppNotification) => {
                 console.log('New notification received:', newNotification);
                 setNotifications(prev => [newNotification, ...prev]);
                 setUnreadCount(prev => prev + 1);
 
-                // Optional: Show a native notification or toast here
-                // new Notification(newNotification.title, { body: newNotification.message });
+                // Native desktop notification. Reads the setting per event so a
+                // toggle takes effect without an app restart; default is on.
+                window.electronAPI?.getGlobalSettings().then((settings: Record<string, unknown> | undefined) => {
+                    if (settings?.desktopNotificationsEnabled === false) return;
+                    if (typeof window.Notification === 'undefined' || window.Notification.permission !== 'granted') return;
+                    try {
+                        // The API notification has no title field, only message.
+                        new window.Notification('ChanomHub', { body: newNotification.message });
+                    } catch (error) {
+                        console.error('Desktop notification failed:', error);
+                    }
+                });
             });
         }
 
