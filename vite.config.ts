@@ -34,7 +34,7 @@ export default defineConfig({
                     // i18n
                     'vendor-i18n': ['i18next', 'react-i18next'],
                     // Utils
-                    'vendor-utils': ['dompurify', 'zustand', 'ably']
+                    'vendor-utils': ['dompurify', 'zustand']
                 }
             }
         }

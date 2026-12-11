@@ -6,8 +6,6 @@ import { LibraryProvider } from '@/contexts/LibraryContext'
 import { FestivalProvider } from '@/contexts/FestivalContext'
 import { LanguageProvider } from '@/contexts/LanguageContext'
 import { NotificationProvider } from '@/contexts/NotificationContext'
-import { ChatProvider } from '@/contexts/ChatContext'
-import ChatWindow from '@/components/features/chat/ChatWindow'
 import Layout from '@/components/common/Layout'
 import { usePendingGameLaunch } from '@/hooks/usePendingGameLaunch'
 import { useDeepLink } from '@/hooks/useDeepLink'
@@ -112,30 +110,27 @@ export default function App() {
                     <FestivalProvider>
                         <LanguageProvider>
                             <NotificationProvider>
-                                <ChatProvider>
-                                    <Layout>
-                                        <PendingGameLaunchHandler />
-                                        <DeepLinkHandler />
-                                        <ChatWindow />
-                                        <Routes>
-                                            <Route path="/" element={<Home />} />
-                                            <Route path="/login" element={<Login />} />
-                                            <Route path="/register" element={<Register />} />
-                                            <Route path="/callback" element={<Callback />} />
-                                            <Route path="/article/:slug" element={<ArticleDetail />} />
-                                            <Route path="/editor" element={<Editor mode="create" />} />
-                                            <Route path="/editor/:slug" element={<Editor mode="edit" />} />
-                                            <Route path="/upload" element={<Navigate to="/editor" replace />} />
-                                            <Route path="/upload/games" element={<Navigate to="/editor" replace />} />
-                                            <Route path="/downloads" element={<Downloads />} />
-                                            <Route path="/library" element={<Library />} />
-                                            <Route path="/install-mod/:modId" element={<InstallModPage />} />
-                                            <Route path="/search" element={<Navigate to="/" replace />} />
-                                            <Route path="/settings" element={<Settings />} />
-                                            <Route path="/profile/:username" element={<Profile />} />
-                                        </Routes>
-                                    </Layout>
-                                </ChatProvider>
+                                <Layout>
+                                    <PendingGameLaunchHandler />
+                                    <DeepLinkHandler />
+                                    <Routes>
+                                        <Route path="/" element={<Home />} />
+                                        <Route path="/login" element={<Login />} />
+                                        <Route path="/register" element={<Register />} />
+                                        <Route path="/callback" element={<Callback />} />
+                                        <Route path="/article/:slug" element={<ArticleDetail />} />
+                                        <Route path="/editor" element={<Editor mode="create" />} />
+                                        <Route path="/editor/:slug" element={<Editor mode="edit" />} />
+                                        <Route path="/upload" element={<Navigate to="/editor" replace />} />
+                                        <Route path="/upload/games" element={<Navigate to="/editor" replace />} />
+                                        <Route path="/downloads" element={<Downloads />} />
+                                        <Route path="/library" element={<Library />} />
+                                        <Route path="/install-mod/:modId" element={<InstallModPage />} />
+                                        <Route path="/search" element={<Navigate to="/" replace />} />
+                                        <Route path="/settings" element={<Settings />} />
+                                        <Route path="/profile/:username" element={<Profile />} />
+                                    </Routes>
+                                </Layout>
                             </NotificationProvider>
                         </LanguageProvider>
                     </FestivalProvider>

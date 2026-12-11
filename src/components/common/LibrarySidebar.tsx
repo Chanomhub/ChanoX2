@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/Input';
 import { ScrollArea } from '@/components/ui/ScrollArea';
-import { Home, MessageSquare, Search, Filter, Plus, Clock, Star, Folder, File, Puzzle } from 'lucide-react';
+import { Home, Search, Filter, Plus, Clock, Star, Folder, File, Puzzle } from 'lucide-react';
 import { useLibrary } from '@/contexts/LibraryContext';
 import { getCoverImageSrc } from '@/lib/coverImage';
 import {
@@ -28,9 +28,6 @@ export default function LibrarySidebar({
     collapsed = false
 }: LibrarySidebarProps) {
     const { libraryItems, addToLibrary } = useLibrary();
-    const [isChatVisible, setIsChatVisible] = useState(false);
-    // Suppress unused warning
-    void isChatVisible;
 
     const [filterExpanded, setFilterExpanded] = useState(false);
 
@@ -166,14 +163,6 @@ export default function LibrarySidebar({
                 >
                     <Home className={cn("w-4 h-4", selectedGameId === -1 ? "text-primary" : "text-muted-foreground")} />
                     <span className={cn(selectedGameId === -1 ? "text-primary font-semibold" : "text-muted-foreground")}>Home</span>
-                </button>
-
-                <button
-                    className="flex items-center px-4 py-2.5 gap-3 text-sm font-medium hover:bg-muted/50 transition-colors"
-                    onClick={() => setIsChatVisible(true)}
-                >
-                    <MessageSquare className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-muted-foreground">Global Chat</span>
                 </button>
             </div>
 

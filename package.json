@@ -36,7 +36,6 @@
     "@tiptap/react": "^3.32.0",
     "@tiptap/starter-kit": "^3.32.0",
     "@types/dompurify": "^3.2.0",
-    "ably": "^2.29.0",
     "date-fns": "^4.4.0",
     "discord-rpc": "^4.0.1",
     "dompurify": "^3.4.17",
