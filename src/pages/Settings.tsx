@@ -183,6 +183,31 @@ function StartupSection() {
 
                     <div className="pt-4 border-t border-zinc-800/80">
                         <Label className="text-zinc-100 font-medium text-sm">
+                            {t('settings.startup.update_check', 'Check for updates')}
+                        </Label>
+                        <p className="text-zinc-500 text-xs mt-1">
+                            {t('settings.startup.update_check_desc', 'Background checks while the app is open. Launch always checks once.')}
+                        </p>
+                        <div className="flex gap-2 mt-2">
+                            {[
+                                { hours: 0, label: t('settings.startup.update_launch', 'On launch') },
+                                { hours: 6, label: t('settings.startup.update_6h', 'Every 6 hours') },
+                                { hours: 24, label: t('settings.startup.update_24h', 'Every 24 hours') },
+                            ].map((option) => (
+                                <Button
+                                    key={option.hours}
+                                    size="sm"
+                                    variant={Number(settings.updateIntervalHours ?? 0) === option.hours ? 'default' : 'outline'}
+                                    onClick={() => update({ updateIntervalHours: option.hours })}
+                                >
+                                    {option.label}
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="pt-4 border-t border-zinc-800/80">
+                        <Label className="text-zinc-100 font-medium text-sm">
                             {t('settings.startup.open_on', 'Open the app on')}
                         </Label>
                         <div className="flex gap-2 mt-2">

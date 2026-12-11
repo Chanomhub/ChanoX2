@@ -988,6 +988,9 @@ ipcMain.handle('save-global-settings', (event, settings) => {
     if (typeof settings.startAtLogin === 'boolean') {
         applyStartAtLogin(settings.startAtLogin);
     }
+    if (settings.updateIntervalHours !== undefined) {
+        scheduleUpdateChecks();
+    }
 
     // Handle Discord RPC toggle
     if (settings.discordRPCEnabled === true && oldSettings.discordRPCEnabled !== true) {
@@ -3138,6 +3141,27 @@ autoUpdater.on('update-downloaded', (info) => {
     }
 });
 
+// Background update checks. The launch-time check stays in the splash flow
+// (createUpdaterWindow); this only adds the repeat timer. 0 = launch only.
+let updateIntervalTimer = null;
+function canAutoUpdate() {
+    return app.isPackaged && (process.platform === 'win32' || !!process.env.APPIMAGE);
+}
+
+function scheduleUpdateChecks() {
+    if (updateIntervalTimer) {
+        clearInterval(updateIntervalTimer);
+        updateIntervalTimer = null;
+    }
+    const hours = Number(withDefaults(loadJsonFile(SETTINGS_FILE)).updateIntervalHours);
+    if (!Number.isFinite(hours) || hours <= 0) return;
+    updateIntervalTimer = setInterval(() => {
+        if (!canAutoUpdate()) return;
+        log.info(`[Updater] Scheduled check (every ${hours}h)`);
+        autoUpdater.checkForUpdates().catch((e) => log.error('[Updater] Scheduled check failed:', e));
+    }, hours * 3600 * 1000);
+}
+
 // This is the replacement for the old custom updater logic
 function createUpdaterWindow() {
     if (updaterWindow) return; // Prevent creating multiple windows
@@ -3256,6 +3280,7 @@ app.whenReady().then(() => {
         DiscordService.init();
     }
 
+    scheduleUpdateChecks();
     createUpdaterWindow();
 });
 
