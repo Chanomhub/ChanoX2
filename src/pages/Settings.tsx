@@ -20,6 +20,7 @@ import { LingoSettings } from './settings/LingoSettings';
 import { ReleaseNotesDialog } from '@/components/common/ReleaseNotesDialog';
 import { useLibrary } from '@/contexts/LibraryContext';
 import { getCoverImageSrc } from '@/lib/coverImage';
+import { useGlobalSettings } from '@/hooks/useGlobalSettings';
 import { THEMES, ACCENTS, SCALES, resolveAppearance, applyAppearance, type Appearance } from '@/lib/theme';
 
 // shadcn components
@@ -146,6 +147,63 @@ function AccountSection() {
 }
 
 // General Section
+
+// Startup / lifecycle settings. These live in userData/settings.json (not the
+// zustand store) because the main process acts on them at boot and on close.
+function StartupSection() {
+    const { t } = useTranslation();
+    const { settings, update } = useGlobalSettings();
+    const openOn = String(settings.openOnStartup ?? '/');
+    const openOptions = [
+        { value: '/', label: t('settings.startup.open_home', 'Home') },
+        { value: '/library', label: t('settings.startup.open_library', 'Library') },
+        { value: '/downloads', label: t('settings.startup.open_downloads', 'Downloads') },
+    ];
+
+    return (
+        <div>
+            <SectionHeader title={t('settings.startup', 'Startup')} />
+            <Card className="bg-chanox-surface border-chanox-border">
+                <CardContent className="pt-6 space-y-5">
+                    <div className="flex items-start justify-between">
+                        <div className="flex-1 pr-4">
+                            <Label htmlFor="start-at-login" className="text-zinc-100 font-medium cursor-pointer text-sm">
+                                {t('settings.startup.start_at_login', 'Start ChanoX2 when I sign in')}
+                            </Label>
+                            <p className="text-zinc-500 text-xs mt-1">
+                                {t('settings.startup.start_at_login_desc', 'Adds the app to your login items. Works without the app running.')}
+                            </p>
+                        </div>
+                        <Checkbox
+                            id="start-at-login"
+                            checked={settings.startAtLogin === true}
+                            onCheckedChange={(checked) => update({ startAtLogin: checked === true })}
+                        />
+                    </div>
+
+                    <div className="pt-4 border-t border-zinc-800/80">
+                        <Label className="text-zinc-100 font-medium text-sm">
+                            {t('settings.startup.open_on', 'Open the app on')}
+                        </Label>
+                        <div className="flex gap-2 mt-2">
+                            {openOptions.map((option) => (
+                                <Button
+                                    key={option.value}
+                                    size="sm"
+                                    variant={openOn === option.value ? 'default' : 'outline'}
+                                    onClick={() => update({ openOnStartup: option.value })}
+                                >
+                                    {option.label}
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
 function GeneralSection() {
     const { t } = useTranslation();
     const { language, setLanguage } = useLanguage();
@@ -321,6 +379,8 @@ function GeneralSection() {
                     </button>
                 ))}
             </div>
+
+            <StartupSection />
 
             <SectionHeader title="Content Filtering" />
 

@@ -6,6 +6,11 @@
 
 const SETTINGS_DEFAULTS = {
     // interface
+    startAtLogin: false,
+    closeToTray: false,
+    openOnStartup: '/',
+    updateIntervalHours: 0, // 0 = only the check on launch
+    desktopNotificationsEnabled: true,
     appearanceTheme: 'dark',
     accentColor: 'amber',
     interfaceScale: 100,

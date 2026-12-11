@@ -85,14 +85,25 @@ function DeepLinkHandler() {
     return null;
 }
 
+// Routes the "open the app on" setting may point at.
+const STARTUP_ROUTES = ['/', '/library', '/downloads'];
+
 export default function App() {
     console.log('App rendering');
+    const navigate = useNavigate();
 
     useEffect(() => {
         window.electronAPI?.getGlobalSettings().then((settings) => {
             applyAppearance(resolveAppearance(settings));
+            // Only when the app opened on "/" - a deep link (chanox2://install/...)
+            // must win over the startup route.
+            const current = window.location.hash.replace(/^#/, '') || '/';
+            const target = String(settings?.openOnStartup ?? '/');
+            if (current === '/' && STARTUP_ROUTES.includes(target)) {
+                navigate(target, { replace: true });
+            }
         });
-    }, []);
+    }, [navigate]);
 
     return (
         <AuthProvider>

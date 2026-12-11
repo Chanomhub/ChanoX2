@@ -31,6 +31,7 @@ const ExtractorService = require('./services/ExtractorService.cjs');
 const ParallelDownloader = require('./services/ParallelDownloader.cjs');
 const DiscordService = require('./services/DiscordService.cjs');
 const PatcherService = require('./services/PatcherService.cjs');
+const { autostartFile, desktopEntry } = require('./lib/autostart.cjs');
 
 // Set app name to ensure userData path is correct
 app.name = 'ChanoX2';
@@ -957,11 +958,36 @@ ipcMain.handle('save-game-config', (event, { gameId, config }) => {
     return saveJsonFile(GAME_CONFIG_FILE, fullConfig);
 });
 
+// Start at login: electron only supports Windows/macOS, Linux uses XDG autostart.
+function applyStartAtLogin(enabled) {
+    try {
+        if (process.platform === 'linux') {
+            const file = autostartFile(app.getPath('home'));
+            if (!enabled) {
+                if (fs.existsSync(file)) fs.unlinkSync(file);
+                return { success: true };
+            }
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, desktopEntry(process.execPath), 'utf-8');
+            return { success: true, path: file };
+        }
+        app.setLoginItemSettings({ openAtLogin: enabled });
+        return { success: true };
+    } catch (error) {
+        console.error('[Main] start-at-login failed:', error);
+        return { success: false, error: String(error) };
+    }
+}
+
 ipcMain.handle('get-global-settings', () => withDefaults(loadJsonFile(SETTINGS_FILE)));
 ipcMain.handle('save-global-settings', (event, settings) => {
     const rawSettings = loadJsonFile(SETTINGS_FILE);
     const oldSettings = withDefaults(rawSettings);
     const result = saveJsonFile(SETTINGS_FILE, mergeSettings(rawSettings, settings));
+
+    if (typeof settings.startAtLogin === 'boolean') {
+        applyStartAtLogin(settings.startAtLogin);
+    }
 
     // Handle Discord RPC toggle
     if (settings.discordRPCEnabled === true && oldSettings.discordRPCEnabled !== true) {
