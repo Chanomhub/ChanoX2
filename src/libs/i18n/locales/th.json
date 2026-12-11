@@ -61,6 +61,8 @@
     "settings.startup.update_launch": "ตอนเปิดแอป",
     "settings.startup.update_6h": "ทุก 6 ชั่วโมง",
     "settings.startup.update_24h": "ทุก 24 ชั่วโมง",
+    "settings.startup.close_to_tray": "ทำงานต่อในถาดระบบเมื่อปิดหน้าต่าง",
+    "settings.startup.close_to_tray_desc": "ดาวน์โหลดทำต่อได้ ปิดแอปจริงจากไอคอนถาดระบบ",
     "settings.account_details": "รายละเอียดบัญชี",
     "settings.edit_profile": "แก้ไขโปรไฟล์",
     "settings.logout": "ออกจากระบบ",

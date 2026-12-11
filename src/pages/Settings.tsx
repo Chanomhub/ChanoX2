@@ -181,6 +181,22 @@ function StartupSection() {
                         />
                     </div>
 
+                    <div className="flex items-start justify-between pt-4 border-t border-zinc-800/80">
+                        <div className="flex-1 pr-4">
+                            <Label htmlFor="close-to-tray" className="text-zinc-100 font-medium cursor-pointer text-sm">
+                                {t('settings.startup.close_to_tray', 'Keep running in the tray when I close the window')}
+                            </Label>
+                            <p className="text-zinc-500 text-xs mt-1">
+                                {t('settings.startup.close_to_tray_desc', 'Downloads keep going. Quit from the tray icon.')}
+                            </p>
+                        </div>
+                        <Checkbox
+                            id="close-to-tray"
+                            checked={settings.closeToTray === true}
+                            onCheckedChange={(checked) => update({ closeToTray: checked === true })}
+                        />
+                    </div>
+
                     <div className="pt-4 border-t border-zinc-800/80">
                         <Label className="text-zinc-100 font-medium text-sm">
                             {t('settings.startup.update_check', 'Check for updates')}

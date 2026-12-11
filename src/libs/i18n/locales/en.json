@@ -61,6 +61,8 @@
     "settings.startup.update_launch": "On launch",
     "settings.startup.update_6h": "Every 6 hours",
     "settings.startup.update_24h": "Every 24 hours",
+    "settings.startup.close_to_tray": "Keep running in the tray when I close the window",
+    "settings.startup.close_to_tray_desc": "Downloads keep going. Quit from the tray icon.",
     "settings.account_details": "Account Details",
     "settings.edit_profile": "Edit Profile",
     "settings.logout": "Logout",

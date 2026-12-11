@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, session, shell, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, session, shell, net, Tray, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -345,6 +345,12 @@ function createWindow() {
                 }
             }
         });
+    });
+
+    mainWindow.on('close', (event) => {
+        if (isQuitting || !settingsNow().closeToTray) return;
+        event.preventDefault();
+        mainWindow.hide();
     });
 
     mainWindow.on('closed', () => {
@@ -990,6 +996,9 @@ ipcMain.handle('save-global-settings', (event, settings) => {
     }
     if (settings.updateIntervalHours !== undefined) {
         scheduleUpdateChecks();
+    }
+    if (typeof settings.closeToTray === 'boolean') {
+        applyTray();
     }
 
     // Handle Discord RPC toggle
@@ -3272,6 +3281,44 @@ function launchMainApp() {
         });
     }
 }
+// ============= Tray =============
+let tray = null;
+let isQuitting = false;
+
+function settingsNow() {
+    return withDefaults(loadJsonFile(SETTINGS_FILE));
+}
+
+function showMainWindow() {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+        createWindow();
+        return;
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+}
+
+function applyTray() {
+    const enabled = settingsNow().closeToTray === true;
+    if (!enabled) {
+        if (tray) {
+            tray.destroy();
+            tray = null;
+        }
+        return;
+    }
+    if (tray) return;
+    tray = new Tray(path.join(__dirname, '../public/icon.png'));
+    tray.setToolTip('ChanoX2');
+    tray.setContextMenu(Menu.buildFromTemplate([
+        { label: 'Show ChanoX2', click: showMainWindow },
+        { type: 'separator' },
+        { label: 'Quit', click: () => { isQuitting = true; app.quit(); } },
+    ]));
+    tray.on('click', showMainWindow);
+}
+
 // ============= App Lifecycle =============
 
 app.whenReady().then(() => {
@@ -3281,12 +3328,19 @@ app.whenReady().then(() => {
     }
 
     scheduleUpdateChecks();
+    applyTray();
     createUpdaterWindow();
 });
 
 app.on('window-all-closed', () => {
+    if (settingsNow().closeToTray) return; // the tray keeps the app running
     DiscordService.shutdown();
     if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('before-quit', () => {
+    isQuitting = true;
+    DiscordService.shutdown();
 });
 
 app.on('activate', () => {
