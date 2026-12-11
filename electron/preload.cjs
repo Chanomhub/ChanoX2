@@ -90,6 +90,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     // Global Settings
     getGlobalSettings: () => ipcRenderer.invoke('get-global-settings'),
+    getSettingsDefaults: () => ipcRenderer.invoke('get-settings-defaults'),
     saveGlobalSettings: (settings) => ipcRenderer.invoke('save-global-settings', settings),
 
     // Bottles CLI

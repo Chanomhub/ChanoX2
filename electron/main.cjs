@@ -82,7 +82,7 @@ const OAUTH_CALLBACK_PORT = 9876;
 let parallelDownloader = null;
 
 const { parseLaunchGameArg, parseProtocolUrl, loadJsonFile, saveJsonFile, parseIni, serializeIni } = require('./lib/parsers.cjs');
-const { withDefaults, mergeSettings } = require('./lib/settings.cjs');
+const { withDefaults, mergeSettings, SETTINGS_DEFAULTS } = require('./lib/settings.cjs');
 
 let pendingGameLaunch = parseLaunchGameArg(process.argv.slice(1));
 let pendingDeepLink = parseProtocolUrl(process.argv.slice(1));
@@ -986,6 +986,7 @@ function applyStartAtLogin(enabled) {
 }
 
 ipcMain.handle('get-global-settings', () => withDefaults(loadJsonFile(SETTINGS_FILE)));
+ipcMain.handle('get-settings-defaults', () => SETTINGS_DEFAULTS);
 ipcMain.handle('save-global-settings', (event, settings) => {
     const rawSettings = loadJsonFile(SETTINGS_FILE);
     const oldSettings = withDefaults(rawSettings);

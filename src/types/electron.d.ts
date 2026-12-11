@@ -158,6 +158,7 @@ export interface ElectronAPI {
 
     // Global Settings
     getGlobalSettings: () => Promise<GlobalSettings>;
+    getSettingsDefaults: () => Promise<GlobalSettings>;
     saveGlobalSettings: (settings: GlobalSettings) => Promise<boolean>;
 
     // Bottles CLI

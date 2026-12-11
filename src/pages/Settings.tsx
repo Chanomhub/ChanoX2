@@ -21,6 +21,7 @@ import { ReleaseNotesDialog } from '@/components/common/ReleaseNotesDialog';
 import { useLibrary } from '@/contexts/LibraryContext';
 import { getCoverImageSrc } from '@/lib/coverImage';
 import { useGlobalSettings } from '@/hooks/useGlobalSettings';
+import { searchSettings, changedSettings, type SettingEntry } from '@/lib/settingsIndex';
 import { THEMES, ACCENTS, SCALES, resolveAppearance, applyAppearance, type Appearance } from '@/lib/theme';
 
 // shadcn components
@@ -165,7 +166,7 @@ function StartupSection() {
             <SectionHeader title={t('settings.startup', 'Startup')} />
             <Card className="bg-chanox-surface border-chanox-border">
                 <CardContent className="pt-6 space-y-5">
-                    <div className="flex items-start justify-between">
+                    <div data-setting-key="startAtLogin" className="flex items-start justify-between">
                         <div className="flex-1 pr-4">
                             <Label htmlFor="start-at-login" className="text-zinc-100 font-medium cursor-pointer text-sm">
                                 {t('settings.startup.start_at_login', 'Start ChanoX2 when I sign in')}
@@ -181,7 +182,7 @@ function StartupSection() {
                         />
                     </div>
 
-                    <div className="flex items-start justify-between pt-4 border-t border-zinc-800/80">
+                    <div data-setting-key="closeToTray" className="flex items-start justify-between pt-4 border-t border-zinc-800/80">
                         <div className="flex-1 pr-4">
                             <Label htmlFor="close-to-tray" className="text-zinc-100 font-medium cursor-pointer text-sm">
                                 {t('settings.startup.close_to_tray', 'Keep running in the tray when I close the window')}
@@ -197,7 +198,7 @@ function StartupSection() {
                         />
                     </div>
 
-                    <div className="pt-4 border-t border-zinc-800/80">
+                    <div data-setting-key="updateIntervalHours" className="pt-4 border-t border-zinc-800/80">
                         <Label className="text-zinc-100 font-medium text-sm">
                             {t('settings.startup.update_check', 'Check for updates')}
                         </Label>
@@ -222,7 +223,7 @@ function StartupSection() {
                         </div>
                     </div>
 
-                    <div className="pt-4 border-t border-zinc-800/80">
+                    <div data-setting-key="openOnStartup" className="pt-4 border-t border-zinc-800/80">
                         <Label className="text-zinc-100 font-medium text-sm">
                             {t('settings.startup.open_on', 'Open the app on')}
                         </Label>
@@ -522,7 +523,7 @@ function AppearanceSection() {
             <SectionHeader title={t('settings.appearance', 'Appearance')} />
             <Card className="bg-chanox-surface border-chanox-border mb-4">
                 <CardContent className="pt-6 space-y-6">
-                    <div>
+                    <div data-setting-key="appearanceTheme">
                         <Label className="text-zinc-100 font-medium text-sm">{t('settings.appearance.theme', 'Theme')}</Label>
                         <div className="grid grid-cols-2 gap-3 mt-2">
                             {THEMES.map((theme) => (
@@ -550,7 +551,7 @@ function AppearanceSection() {
                         </div>
                     </div>
 
-                    <div>
+                    <div data-setting-key="accentColor">
                         <Label className="text-zinc-100 font-medium text-sm">{t('settings.appearance.accent', 'Accent colour')}</Label>
                         <div className="flex flex-wrap gap-2 mt-2">
                             {ACCENTS.map((accent) => (
@@ -570,7 +571,7 @@ function AppearanceSection() {
                         </div>
                     </div>
 
-                    <div>
+                    <div data-setting-key="interfaceScale">
                         <Label className="text-zinc-100 font-medium text-sm">{t('settings.appearance.scale', 'Interface size')}</Label>
                         <p className="text-zinc-500 text-xs mt-1">
                             {t('settings.appearance.scale_desc', 'Everything gets bigger or smaller, not only the text.')}
@@ -589,7 +590,7 @@ function AppearanceSection() {
                         </div>
                     </div>
 
-                    <div className="flex items-start justify-between pt-4 border-t border-zinc-800/80">
+                    <div data-setting-key="animationsEnabled" className="flex items-start justify-between pt-4 border-t border-zinc-800/80">
                         <div className="flex-1 pr-4">
                             <Label htmlFor="animations" className="text-zinc-100 font-medium cursor-pointer text-sm">
                                 {t('settings.appearance.animations', 'Animations')}
@@ -1167,7 +1168,7 @@ function NotificationsSection() {
     return (
         <div>
             <SectionHeader title={t('settings.notifications.desktop', 'Desktop notifications')} />
-            <Card className="bg-chanox-surface border-chanox-border mb-6">
+            <Card data-setting-key="desktopNotificationsEnabled" className="bg-chanox-surface border-chanox-border mb-6">
                 <CardContent className="pt-6">
                     <div className="flex items-start justify-between">
                         <div className="flex-1 pr-4">
@@ -1385,6 +1386,39 @@ export default function Settings() {
     const { t } = useTranslation();
     const { activeSection, setActiveSection } = useSettingsStore();
 
+    // Search / "only ones I changed" over the settings.json-backed rows.
+    const [query, setQuery] = useState('');
+    const [onlyChanged, setOnlyChanged] = useState(false);
+    const [storedSettings, setStoredSettings] = useState<Record<string, unknown>>({});
+    const [settingDefaults, setSettingDefaults] = useState<Record<string, unknown>>({});
+    const pendingKey = useRef<string | null>(null);
+
+    useEffect(() => {
+        window.electronAPI?.getGlobalSettings().then((loaded) => setStoredSettings(loaded ?? {}));
+        window.electronAPI?.getSettingsDefaults().then((loaded) => setSettingDefaults(loaded ?? {}));
+    }, []);
+
+    const hits = query.trim()
+        ? searchSettings(query, t)
+        : onlyChanged
+            ? changedSettings(storedSettings, settingDefaults, t)
+            : [];
+
+    const jumpTo = (entry: SettingEntry) => {
+        setActiveSection(entry.section);
+        pendingKey.current = entry.key;
+    };
+
+    // Runs after the target section renders; the ref self-clears.
+    useEffect(() => {
+        if (!pendingKey.current) return;
+        const row = document.querySelector(`[data-setting-key="${pendingKey.current}"]`);
+        if (row) {
+            row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            pendingKey.current = null;
+        }
+    });
+
     const isLinux = window.navigator.platform.toLowerCase().includes('linux');
     const isMac = window.navigator.platform.toUpperCase().includes('MAC');
 
@@ -1445,6 +1479,45 @@ export default function Settings() {
                     <ChevronLeft size={18} />
                     <span className="text-sm">Back</span>
                 </Button>
+
+                {/* Find a setting */}
+                <div className="p-3 border-b border-chanox-border space-y-2">
+                    <div className="relative">
+                        <Search size={13} className="absolute left-2.5 top-2 text-zinc-500" />
+                        <input
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder={t('settings.search', 'Find a setting')}
+                            aria-label={t('settings.search', 'Find a setting')}
+                            className="w-full pl-8 pr-2 py-1.5 rounded-md bg-zinc-900 border border-chanox-border text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600"
+                        />
+                    </div>
+                    <label className="flex items-center gap-2 text-[11px] text-zinc-400 cursor-pointer">
+                        <Checkbox
+                            checked={onlyChanged}
+                            onCheckedChange={(checked) => setOnlyChanged(checked === true)}
+                            aria-label={t('settings.only_changed', 'Only the ones I changed')}
+                        />
+                        {t('settings.only_changed', 'Only the ones I changed')}
+                    </label>
+                    {hits.length > 0 && (
+                        <div className="space-y-0.5 max-h-56 overflow-y-auto custom-scrollbar">
+                            {hits.map((hit) => (
+                                <button
+                                    key={hit.key}
+                                    onClick={() => jumpTo(hit)}
+                                    className="w-full text-left px-2 py-1 rounded text-xs text-zinc-300 hover:bg-zinc-800/80"
+                                >
+                                    {hit.display}
+                                    <span className="block text-[10px] text-zinc-600">{hit.section}</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    {(query.trim() !== '' || onlyChanged) && hits.length === 0 && (
+                        <p className="text-[11px] text-zinc-600">{t('settings.no_matches', 'No settings match.')}</p>
+                    )}
+                </div>
 
                 {/* Menu */}
                 <ScrollArea className="flex-1">
