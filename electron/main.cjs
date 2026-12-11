@@ -81,6 +81,7 @@ const OAUTH_CALLBACK_PORT = 9876;
 let parallelDownloader = null;
 
 const { parseLaunchGameArg, parseProtocolUrl, loadJsonFile, saveJsonFile, parseIni, serializeIni } = require('./lib/parsers.cjs');
+const { withDefaults, mergeSettings } = require('./lib/settings.cjs');
 
 let pendingGameLaunch = parseLaunchGameArg(process.argv.slice(1));
 let pendingDeepLink = parseProtocolUrl(process.argv.slice(1));
@@ -956,10 +957,11 @@ ipcMain.handle('save-game-config', (event, { gameId, config }) => {
     return saveJsonFile(GAME_CONFIG_FILE, fullConfig);
 });
 
-ipcMain.handle('get-global-settings', () => loadJsonFile(SETTINGS_FILE));
+ipcMain.handle('get-global-settings', () => withDefaults(loadJsonFile(SETTINGS_FILE)));
 ipcMain.handle('save-global-settings', (event, settings) => {
-    const oldSettings = loadJsonFile(SETTINGS_FILE);
-    const result = saveJsonFile(SETTINGS_FILE, settings);
+    const rawSettings = loadJsonFile(SETTINGS_FILE);
+    const oldSettings = withDefaults(rawSettings);
+    const result = saveJsonFile(SETTINGS_FILE, mergeSettings(rawSettings, settings));
 
     // Handle Discord RPC toggle
     if (settings.discordRPCEnabled === true && oldSettings.discordRPCEnabled !== true) {
