@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 
 export interface TimeLeft {
     days: number;
@@ -7,26 +7,21 @@ export interface TimeLeft {
     seconds: number;
 }
 
-// Shared target date for consistency across components
-// REAL TARGET (Local Time):
-// currentYear was unused
-// If it's already past Jan 1st, target next year. (Simple logic for now: Fixed to 2026 as per requirement, or dynamic next year)
-// User specifically mentioned "New Year 2026", so let's target 2026.
-// But "according to each country" implies local midnight.
-// new Date(year, monthIndex, day, hours, minutes, seconds) creates a Local Time date.
-const TARGET_YEAR = 2026;
-const LOCAL_NEW_YEAR = new Date(TARGET_YEAR, 0, 1, 0, 0, 0);
-
-// TEST MODE: Set to 1 minute from now (calculated once)
-// const TEST_TARGET_DATE = new Date(Date.now() + 60000);
+// Local midnight of the next January 1st. Rolls forward past a New Year that
+// has already happened, so the countdown and the event never go stale.
+export function nextNewYearDate(): Date {
+    const now = new Date();
+    const thisYear = new Date(now.getFullYear(), 0, 1, 0, 0, 0);
+    return thisYear.getTime() > now.getTime() ? thisYear : new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0);
+}
 
 export function useNewYearCountdown() {
     const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(null);
     const [isNewYear, setIsNewYear] = useState(false);
 
-    // Use the shared target date (Local Time)
-    const newYearDate = LOCAL_NEW_YEAR;
-    // const newYearDate = TEST_TARGET_DATE;
+    // Stable per mount: a new Date each render re-creates calculateTimeLeft and
+    // the countdown effect would re-run forever ("Maximum update depth exceeded").
+    const newYearDate = useMemo(nextNewYearDate, []);
 
     const calculateTimeLeft = useCallback(() => {
         const now = new Date();
@@ -43,7 +38,7 @@ export function useNewYearCountdown() {
             minutes: Math.floor((difference / 1000 / 60) % 60),
             seconds: Math.floor((difference / 1000) % 60)
         };
-    }, []);
+    }, [newYearDate]);
 
     useEffect(() => {
         // Initial calculation

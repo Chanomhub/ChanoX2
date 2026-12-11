@@ -39,6 +39,29 @@
     --input: 0 0% 19%;
   }
 
+  /* Year-end event backdrop (NewYearCelebration): stars twinkle, snow falls.
+     Both stop automatically under :root[data-anim='off']. */
+  @keyframes ny-twinkle {
+    0%, 100% { opacity: 0.2; }
+    50% { opacity: 0.85; }
+  }
+
+  @keyframes ny-fall {
+    from { transform: translate3d(0, -12vh, 0); }
+    to { transform: translate3d(6px, 112vh, 0); }
+  }
+
+  .ny-star {
+    animation: ny-twinkle 6s ease-in-out infinite;
+  }
+
+  .ny-snow {
+    top: -12vh;
+    animation-name: ny-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
   /* Settings > Appearance: animations off */
   :root[data-anim='off'] *,
   :root[data-anim='off'] *::before,

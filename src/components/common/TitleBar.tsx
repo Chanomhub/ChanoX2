@@ -11,7 +11,7 @@ import { useNewYearCountdown, triggerNewYearPreview } from '@/hooks/useNewYearCo
 export default function TitleBar() {
     const navigate = useNavigate();
     const { user, accounts, switchAccount, logout, isAuthenticated } = useAuth();
-    const { timeLeft, isNewYear } = useNewYearCountdown();
+    const { timeLeft, isNewYear, newYearDate } = useNewYearCountdown();
     const { downloads } = useDownloads();
 
     // Count active downloads (downloading or extracting)
@@ -105,7 +105,7 @@ export default function TitleBar() {
                     style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
                 >
                     <span className="text-[10px] text-yellow-500/80 font-bold uppercase tracking-wider">
-                        Countdown to 2026
+                        Countdown to {newYearDate.getFullYear()}
                     </span>
                     <span className="text-xs font-mono font-bold text-white tabular-nums tracking-widest">
                         {timeLeft.days}d {timeLeft.hours.toString().padStart(2, '0')}h {timeLeft.minutes.toString().padStart(2, '0')}m {timeLeft.seconds.toString().padStart(2, '0')}s
