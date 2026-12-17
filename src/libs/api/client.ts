@@ -3,6 +3,7 @@ import { print } from 'graphql';
 import { transformDataUrls } from '@/libs/transform';
 
 const API_URL = 'https://api.chanomhub.com/api/graphql';
+const API_V2_URL = 'https://api.chanomhub.com/api/v2/graphql';
 
 const hashQuery = async (query: string): Promise<string> => {
     const msgBuffer = new TextEncoder().encode(query);
@@ -42,7 +43,8 @@ export class APQGraphQLClient extends GraphQLClient {
     async request<T = any, V = any>(
         document: any,
         variables?: V,
-        requestHeaders?: any
+        requestHeaders?: any,
+        urlOverride?: string
     ): Promise<T> {
         let query = document;
         if (typeof document !== 'string') {
@@ -77,7 +79,8 @@ export class APQGraphQLClient extends GraphQLClient {
             const isMutation = cleanQuery.startsWith('mutation');
             const useGet = !includeQuery && !isMutation;
 
-            let url = this.apiUrl;
+            const targetUrl = urlOverride ?? this.apiUrl;
+            let url = targetUrl;
             let options: RequestInit;
 
             if (useGet) {
@@ -87,7 +90,7 @@ export class APQGraphQLClient extends GraphQLClient {
                 if (variables) {
                     params.set('variables', JSON.stringify(variables));
                 }
-                url = `${this.apiUrl}?${params.toString()}`;
+                url = `${targetUrl}?${params.toString()}`;
                 options = {
                     method: 'GET',
                     headers: {
@@ -202,6 +205,15 @@ export class APQGraphQLClient extends GraphQLClient {
             // Re-throw other errors
             throw err;
         }
+    }
+
+    /** Send a GraphQL request against the v2 endpoint while sharing auth headers and refresh handling. */
+    requestV2<T = any, V = any>(
+        document: any,
+        variables?: V,
+        requestHeaders?: any
+    ): Promise<T> {
+        return this.request<T, V>(document, variables, requestHeaders, API_V2_URL);
     }
 }
 

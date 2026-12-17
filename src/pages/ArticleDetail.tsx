@@ -39,9 +39,9 @@ const articleFetcher = async ([, slug, language]: [string, string, string]): Pro
 
     if (!article) return { article: null, downloads: [] };
 
-    // 2. Get downloads for this article (field lives under public.article; root query was removed)
+    // 2. Get downloads for this article (field lives under public.article on GraphQL v2)
     try {
-        const downloadsData = await client.request<DownloadsResponse>(
+        const downloadsData = await client.requestV2<DownloadsResponse>(
             GET_DOWNLOADS,
             { articleId: Number(article.id) }
         );
