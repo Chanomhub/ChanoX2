@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const { execFileSync } = require('child_process');
 
 const BLACKLISTED_KEYS = new Set([
     'se', 'bgm', 'bgs', 'me',
@@ -118,6 +119,73 @@ class PatcherService {
     }
 
     /**
+     * Locate Godot .pck files in game directory (top-level or 1-level subdirectory)
+     */
+    static findGodotPckFiles(gameDir) {
+        const pckFiles = [];
+        const entries = fs.readdirSync(gameDir, { withFileTypes: true });
+        for (const entry of entries) {
+            if (entry.name === '.chanox2') continue;
+            const fullPath = path.join(gameDir, entry.name);
+            if (entry.isFile() && entry.name.toLowerCase().endsWith('.pck')) {
+                pckFiles.push(fullPath);
+            } else if (entry.isDirectory()) {
+                try {
+                    for (const sub of fs.readdirSync(fullPath, { withFileTypes: true })) {
+                        if (sub.isFile() && sub.name.toLowerCase().endsWith('.pck')) {
+                            pckFiles.push(path.join(fullPath, sub.name));
+                        }
+                    }
+                } catch (_) {
+                    // ignore unreadable subdirectories
+                }
+            }
+        }
+        return pckFiles;
+    }
+
+    /**
+     * Resolve Lingo CLI executable path if not provided by caller
+     */
+    static resolveLingoExecutable(customPath) {
+        if (customPath && fs.existsSync(customPath)) {
+            return customPath;
+        }
+        const isWin = process.platform === 'win32';
+        const binaryNames = isWin ? ['lingo.exe', 'nst.exe'] : ['lingo', 'nst'];
+        const homeDir = process.env.HOME || process.env.USERPROFILE || '';
+        const candidates = [];
+        if (homeDir) {
+            for (const bin of binaryNames) {
+                candidates.push(path.join(homeDir, '.local', 'bin', bin));
+            }
+        }
+        for (const dir of ['/usr/local/bin', '/usr/bin', '/opt/lingo/bin', '/opt/nst/bin']) {
+            for (const bin of binaryNames) {
+                candidates.push(path.join(dir, bin));
+            }
+        }
+        for (const candidate of candidates) {
+            if (fs.existsSync(candidate)) {
+                return candidate;
+            }
+        }
+        try {
+            const cmd = isWin ? 'where' : 'which';
+            for (const bin of binaryNames) {
+                const out = execFileSync(cmd, [bin], { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'ignore'] }).trim();
+                const firstLine = out.split(/\r?\n/)[0];
+                if (firstLine && fs.existsSync(firstLine)) {
+                    return firstLine;
+                }
+            }
+        } catch (_) {
+            // not in PATH
+        }
+        return null;
+    }
+
+    /**
      * Walk JSON tree and apply dictionary translations for shifted/reordered dialogue
      */
     static applyDictionaryWalk(node, dict) {
@@ -193,7 +261,7 @@ class PatcherService {
     /**
      * Apply patch to game
      */
-    static async applyPatch({ gamePath, patchPath, modId }) {
+    static async applyPatch({ gamePath, patchPath, modId, lingoPath }) {
         console.log(`[Patcher] Applying patch ${patchPath} to ${gamePath} (modId: ${modId})`);
         
         const pkg = this.loadPatch(patchPath);
@@ -201,8 +269,15 @@ class PatcherService {
             throw new Error('Invalid patch package: missing or invalid entries list');
         }
 
+        if (pkg.engine === 'godot') {
+            return this.applyGodotPatch({ gamePath, patchPath, pkg, modId, lingoPath });
+        }
+
         const { dataDir, fontsDir, langDir } = this.findGameDirs(gamePath);
         if (!dataDir && !langDir) {
+            if (this.findGodotPckFiles(gamePath).length > 0) {
+                return this.applyGodotPatch({ gamePath, patchPath, pkg, modId, lingoPath });
+            }
             throw new Error(`Could not locate game data or lang directory in ${gamePath}`);
         }
 
@@ -451,6 +526,77 @@ class PatcherService {
             success: true,
             backupId,
             totalPatchedEntries: patchedEntries,
+            filesModified: patchedFiles.length,
+            fontInjected: false
+        };
+    }
+
+    /**
+     * Apply patch to a Godot game (.pck) via `lingo apply-patch`, backing up .pck files first.
+     */
+    static applyGodotPatch({ gamePath, patchPath, pkg, modId, lingoPath }) {
+        const pckFiles = this.findGodotPckFiles(gamePath);
+        if (pckFiles.length === 0) {
+            throw new Error(`Could not locate Godot .pck file in ${gamePath}`);
+        }
+
+        const lingoBin = this.resolveLingoExecutable(lingoPath);
+        if (!lingoBin) {
+            throw new Error('Lingo CLI executable not found. Please install or configure Lingo CLI to apply Godot patches.');
+        }
+
+        const timestamp = Date.now();
+        const backupId = `mod_${modId}_${timestamp}`;
+        const backupDir = path.join(gamePath, '.chanox2', 'backups', backupId);
+        fs.mkdirSync(backupDir, { recursive: true });
+
+        const backedUpFiles = [];
+        const patchedFiles = [];
+        for (const pckPath of pckFiles) {
+            const relPath = path.relative(gamePath, pckPath);
+            const backupPath = path.join(backupDir, relPath);
+            fs.mkdirSync(path.dirname(backupPath), { recursive: true });
+            fs.copyFileSync(pckPath, backupPath);
+            backedUpFiles.push({ originalPath: pckPath, backupPath });
+            patchedFiles.push(relPath);
+        }
+
+        try {
+            execFileSync(lingoBin, ['apply-patch', '-game', gamePath, '-patch', patchPath], {
+                encoding: 'utf-8',
+                stdio: ['ignore', 'pipe', 'pipe']
+            });
+        } catch (err) {
+            // Restore original .pck files if patching fails mid-way
+            for (const item of backedUpFiles) {
+                if (fs.existsSync(item.backupPath)) {
+                    fs.copyFileSync(item.backupPath, item.originalPath);
+                }
+            }
+            const detail = (err.stderr || err.stdout || err.message || '').toString().trim();
+            throw new Error(`Godot patch failed: ${detail}`);
+        }
+
+        const totalPatchedEntries = pkg.entries.filter(e => e.tgt && e.tgt !== e.src).length;
+        const manifest = {
+            modId,
+            backupId,
+            timestamp,
+            gamePath,
+            patchPath,
+            backedUpFiles,
+            patchedFiles,
+            totalPatchedEntries,
+            fontInjected: false,
+            engine: 'godot'
+        };
+        fs.writeFileSync(path.join(backupDir, 'backup-manifest.json'), JSON.stringify(manifest, null, 2), 'utf-8');
+
+        console.log(`[Patcher] Godot patch applied: ${totalPatchedEntries} entries -> ${patchedFiles.join(', ')}. Backup: ${backupId}`);
+        return {
+            success: true,
+            backupId,
+            totalPatchedEntries,
             filesModified: patchedFiles.length,
             fontInjected: false
         };

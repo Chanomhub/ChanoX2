@@ -203,3 +203,94 @@ test('getModBackups ignores other mods and malformed manifests', async () => {
   assert.equal(backups[0].patchedEntries, 5);
   assert.deepEqual(PatcherService.getModBackups({ gamePath: root, modId: 8 }), []);
 });
+
+test('applyPatch handles Godot .pck via lingo CLI and supports rollbackPatch', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'chanox2-godot-'));
+  const pckPath = path.join(root, 'game.pck');
+  fs.writeFileSync(pckPath, 'ORIGINAL_PCK_BYTES');
+
+  const patchPath = path.join(root, 'pvz_th.patch.json.gz');
+  const godotPatch = {
+    engine: 'godot',
+    game_title: 'Test Godot Game',
+    game_version: '1.1.6',
+    entries: [
+      { file: 'title_screen.scn', key: '0', src: 'SFX:', tgt: 'เสียง:' },
+      { file: 'Board.gdc', key: '1', src: 'Resume', tgt: 'เล่นต่อ' },
+      { file: 'Board.gdc', key: '2', src: 'Same', tgt: 'Same' },
+    ],
+  };
+  fs.writeFileSync(patchPath, zlib.gzipSync(JSON.stringify(godotPatch)));
+
+  // Fake lingo CLI script that validates flags and mutates game.pck
+  const fakeLingo = path.join(root, 'fake-lingo.sh');
+  fs.writeFileSync(
+    fakeLingo,
+    `#!/usr/bin/env bash
+set -e
+if [ "$1" != "apply-patch" ] || [ "$2" != "-game" ] || [ "$4" != "-patch" ]; then
+  echo "unexpected args: $@" >&2
+  exit 1
+fi
+printf "PATCHED_PCK_BYTES" > "$3/game.pck"
+`,
+  );
+  fs.chmodSync(fakeLingo, 0o755);
+
+  const res = await PatcherService.applyPatch({
+    gamePath: root,
+    patchPath,
+    modId: 7,
+    lingoPath: fakeLingo,
+  });
+
+  assert.equal(res.success, true);
+  assert.equal(res.totalPatchedEntries, 2);
+  assert.equal(res.filesModified, 1);
+  assert.equal(res.fontInjected, false);
+  assert.equal(fs.readFileSync(pckPath, 'utf-8'), 'PATCHED_PCK_BYTES');
+
+  const backups = PatcherService.getModBackups({ gamePath: root, modId: 7 });
+  assert.equal(backups.length, 1);
+  assert.equal(backups[0].fileCount, 1);
+
+  await PatcherService.rollbackPatch({ gamePath: root, backupId: res.backupId });
+  assert.equal(fs.readFileSync(pckPath, 'utf-8'), 'ORIGINAL_PCK_BYTES');
+});
+
+test('applyPatch restores Godot .pck if lingo CLI fails', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'chanox2-godot-fail-'));
+  const pckPath = path.join(root, 'game.pck');
+  fs.writeFileSync(pckPath, 'ORIGINAL_PCK_BYTES');
+
+  const patchPath = path.join(root, 'fail.patch.json');
+  fs.writeFileSync(
+    patchPath,
+    JSON.stringify({
+      engine: 'godot',
+      entries: [{ file: 'a.scn', key: '0', src: 'Hi', tgt: 'สวัสดี' }],
+    }),
+  );
+
+  const fakeLingo = path.join(root, 'fake-lingo-fail.sh');
+  fs.writeFileSync(
+    fakeLingo,
+    `#!/usr/bin/env bash
+printf "CORRUPTED" > "$3/game.pck"
+echo "boom" >&2
+exit 1
+`,
+  );
+  fs.chmodSync(fakeLingo, 0o755);
+
+  await assert.rejects(
+    PatcherService.applyPatch({
+      gamePath: root,
+      patchPath,
+      modId: 9,
+      lingoPath: fakeLingo,
+    }),
+    /Godot patch failed: boom/,
+  );
+  assert.equal(fs.readFileSync(pckPath, 'utf-8'), 'ORIGINAL_PCK_BYTES');
+});

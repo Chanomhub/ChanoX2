@@ -737,7 +737,12 @@ ipcMain.handle('get-lpack-metadata', async (event, { filePath, key }) => {
 
 ipcMain.handle('apply-patch', async (event, { gamePath, patchPath, modId }) => {
     try {
-        const result = await PatcherService.applyPatch({ gamePath, patchPath, modId });
+        const result = await PatcherService.applyPatch({
+            gamePath,
+            patchPath,
+            modId,
+            lingoPath: PatcherService.resolveLingoExecutable(),
+        });
         return result;
     } catch (err) {
         console.error('[Main] Error applying patch:', err);
@@ -758,7 +763,12 @@ ipcMain.handle('rollback-patch', async (event, { gamePath, backupId }) => {
 ipcMain.handle('extract-lpack', async (event, { filePath, destPath, key, modId, gamePath }) => {
     // If user passed a .patch.json or .patch.json.gz file to extract-lpack for compatibility
     if (filePath && (filePath.endsWith('.patch.json.gz') || filePath.endsWith('.patch.json'))) {
-        return await PatcherService.applyPatch({ gamePath: gamePath || destPath, patchPath: filePath, modId });
+        return await PatcherService.applyPatch({
+            gamePath: gamePath || destPath,
+            patchPath: filePath,
+            modId,
+            lingoPath: PatcherService.resolveLingoExecutable(),
+        });
     }
     return { success: false, error: 'LayerPack integration is deprecated in favor of .patch.json.gz' };
 });
