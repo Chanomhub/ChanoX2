@@ -464,6 +464,7 @@ class PatcherService {
 
         let existing = {};
         let backedUpFiles = [];
+        const createdFiles = [];
         if (fs.existsSync(targetPath)) {
             fs.copyFileSync(targetPath, path.join(backupDir, 'tha.json'));
             backedUpFiles.push({
@@ -472,6 +473,8 @@ class PatcherService {
                 fileName: 'tha.json'
             });
             existing = JSON.parse(fs.readFileSync(targetPath, 'utf-8'));
+        } else {
+            createdFiles.push(path.relative(gamePath, targetPath));
         }
 
         const out = {};
@@ -506,7 +509,6 @@ class PatcherService {
 
         fs.writeFileSync(targetPath, JSON.stringify(out, null, 4), 'utf-8');
         const patchedFiles = ['tha.json'];
-        const createdFiles = [];
         let fontInjected = false;
 
         const backupFile = (filePath, name) => {

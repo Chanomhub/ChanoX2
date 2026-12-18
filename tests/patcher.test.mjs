@@ -330,4 +330,5 @@ test('applyPatch: GameMaker lang patch installs text, font and support registrat
   const supportAfter = JSON.parse(fs.readFileSync(path.join(langDir, 'support.json'), 'utf-8'));
   assert.deepEqual(supportAfter.map((b) => b.lang_name), ['eng']);
   assert.equal(fs.existsSync(path.join(langDir, 'fonts', 'IBMPlexSansThai-Light.otf')), false);
+  assert.equal(fs.existsSync(path.join(langDir, 'tha.json')), false);
 });
