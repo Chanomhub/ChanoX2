@@ -294,3 +294,40 @@ exit 1
   );
   assert.equal(fs.readFileSync(pckPath, 'utf-8'), 'ORIGINAL_PCK_BYTES');
 });
+
+test('applyPatch: GameMaker lang patch installs text, font and support registration', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'chanox2-gm-'));
+  const langDir = path.join(root, 'lang');
+  fs.mkdirSync(path.join(langDir, 'fonts'), { recursive: true });
+  fs.writeFileSync(path.join(langDir, 'eng.json'), JSON.stringify({ lang_gui_yes: 'Yes', lang_gui_no: 'No' }, null, 4));
+  fs.writeFileSync(path.join(langDir, 'support.json'), JSON.stringify([{ lang_name: 'eng', fonts: -1 }], null, 4));
+  const font = Buffer.from('fake-font-bytes');
+  const pkg = {
+    engine: 'generic',
+    entries: [
+      { file: 'lang/eng.json', key: 'lang_gui_yes', src: 'Yes', tgt: 'ใช่' },
+      { file: 'lang/eng.json', key: 'lang_gui_no', src: 'No', tgt: 'ไม่' },
+    ],
+    files: [{ path: 'lang/fonts/IBMPlexSansThai-Light.otf', data: font.toString('base64') }],
+    support: [{ lang_name: 'tha', fonts: { base: { font: 'IBMPlexSansThai-Light.otf', size: 24 } } }],
+  };
+  const patchPath = path.join(root, 'gm.patch.json');
+  fs.writeFileSync(patchPath, JSON.stringify(pkg));
+
+  const res = await PatcherService.applyPatch({ gamePath: root, patchPath, modId: 3 });
+  assert.equal(res.success, true);
+  assert.equal(res.fontInjected, true);
+
+  const tha = JSON.parse(fs.readFileSync(path.join(langDir, 'tha.json'), 'utf-8'));
+  assert.equal(tha.lang_gui_yes, 'ใช่');
+  assert.equal(tha.lang_gui_no, 'ไม่');
+  assert.deepEqual(fs.readFileSync(path.join(langDir, 'fonts', 'IBMPlexSansThai-Light.otf')), font);
+  const support = JSON.parse(fs.readFileSync(path.join(langDir, 'support.json'), 'utf-8'));
+  assert.deepEqual(support.map((b) => b.lang_name), ['eng', 'tha']);
+  assert.equal(support[1].fonts.base.size, 24);
+
+  await PatcherService.rollbackPatch({ gamePath: root, backupId: res.backupId });
+  const supportAfter = JSON.parse(fs.readFileSync(path.join(langDir, 'support.json'), 'utf-8'));
+  assert.deepEqual(supportAfter.map((b) => b.lang_name), ['eng']);
+  assert.equal(fs.existsSync(path.join(langDir, 'fonts', 'IBMPlexSansThai-Light.otf')), false);
+});

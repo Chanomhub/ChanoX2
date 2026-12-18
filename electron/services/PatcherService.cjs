@@ -506,6 +506,53 @@ class PatcherService {
 
         fs.writeFileSync(targetPath, JSON.stringify(out, null, 4), 'utf-8');
         const patchedFiles = ['tha.json'];
+        const createdFiles = [];
+        let fontInjected = false;
+
+        const backupFile = (filePath, name) => {
+            if (!fs.existsSync(filePath)) return;
+            const backupPath = path.join(backupDir, name);
+            fs.mkdirSync(path.dirname(backupPath), { recursive: true });
+            fs.copyFileSync(filePath, backupPath);
+            backedUpFiles.push({ originalPath: filePath, backupPath, fileName: name });
+        };
+
+        // Extra files bundled in the patch (e.g. the Thai font for lang fonts/)
+        for (const file of (Array.isArray(pkg.files) ? pkg.files : [])) {
+            if (!file || typeof file.path !== 'string' || !file.path) continue;
+            const rel = path.normalize(file.path);
+            if (path.isAbsolute(rel) || rel === '..' || rel.startsWith(`..${path.sep}`)) {
+                throw new Error(`Invalid patch file path: ${file.path}`);
+            }
+            const dest = path.join(gamePath, rel);
+            if (fs.existsSync(dest)) backupFile(dest, rel);
+            else createdFiles.push(rel);
+            fs.mkdirSync(path.dirname(dest), { recursive: true });
+            fs.writeFileSync(dest, Buffer.from(String(file.data || ''), 'base64'));
+            patchedFiles.push(rel);
+            if (rel.startsWith(path.join('lang', 'fonts') + path.sep)) fontInjected = true;
+        }
+
+        // Language registration blocks for lang/support.json (selectable languages)
+        if (Array.isArray(pkg.support) && pkg.support.length > 0) {
+            const supportPath = path.join(langDir, 'support.json');
+            if (!fs.existsSync(supportPath)) {
+                throw new Error(`Patch registers a language but ${supportPath} is missing`);
+            }
+            backupFile(supportPath, 'support.json');
+            const blocks = JSON.parse(fs.readFileSync(supportPath, 'utf-8'));
+            if (!Array.isArray(blocks)) {
+                throw new Error(`${supportPath} is not a JSON array`);
+            }
+            for (const block of pkg.support) {
+                if (!block || typeof block.lang_name !== 'string' || !block.lang_name) continue;
+                const idx = blocks.findIndex((b) => b && b.lang_name === block.lang_name);
+                if (idx >= 0) blocks[idx] = { ...blocks[idx], ...block };
+                else blocks.push(block);
+            }
+            fs.writeFileSync(supportPath, JSON.stringify(blocks, null, 4), 'utf-8');
+            patchedFiles.push('support.json');
+        }
 
         const manifest = {
             modId,
@@ -515,8 +562,9 @@ class PatcherService {
             patchPath: pkg._patchPath || null,
             backedUpFiles,
             patchedFiles,
+            createdFiles,
             totalPatchedEntries: patchedEntries,
-            fontInjected: false,
+            fontInjected,
             engine: 'gamemaker'
         };
         fs.writeFileSync(path.join(backupDir, 'backup-manifest.json'), JSON.stringify(manifest, null, 2), 'utf-8');
@@ -527,7 +575,7 @@ class PatcherService {
             backupId,
             totalPatchedEntries: patchedEntries,
             filesModified: patchedFiles.length,
-            fontInjected: false
+            fontInjected
         };
     }
 
@@ -621,6 +669,18 @@ class PatcherService {
             if (fs.existsSync(item.backupPath)) {
                 fs.copyFileSync(item.backupPath, item.originalPath);
                 console.log(`[Patcher] Restored ${item.originalPath}`);
+            }
+        }
+
+        // Remove files that did not exist before this patch (e.g. a newly shipped font)
+        for (const rel of manifest.createdFiles || []) {
+            const created = path.join(gamePath, rel);
+            if (fs.existsSync(created)) {
+                try {
+                    fs.unlinkSync(created);
+                } catch (e) {
+                    // ignore
+                }
             }
         }
 
