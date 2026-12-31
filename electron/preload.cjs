@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     // Authenticated Download
     downloadFile: (url, headers) => ipcRenderer.send('download-file', { url, headers }),
+    downloadParts: (urls, headers) => ipcRenderer.send('download-parts', { urls, headers }),
 
     // Mod Management
     installMod: (url, installPath, filename, headers) => ipcRenderer.invoke('install-mod', { url, installPath, filename, headers }),

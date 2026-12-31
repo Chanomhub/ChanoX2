@@ -4,6 +4,7 @@ import { Download } from '@/types/download';
 import { ElectronDownloader } from '@/lib/electronDownloader';
 import { useSettingsStore } from './settingsStore';
 import { sdk } from '@/libs/sdk';
+import { isSplitArchiveUrl, resolveArchivePartUrls } from '@/libs/archiveParts';
 
 interface DownloadState {
     downloads: Download[];
@@ -11,7 +12,7 @@ interface DownloadState {
     setDownloads: (downloads: Download[]) => void;
     actions: {
         initializeListeners: (onExtractionComplete: (download: Download, extractedPath: string) => void) => () => void;
-        openDownloadLink: (url: string, metadata: Record<string, any>) => void;
+        openDownloadLink: (url: string, metadata: Record<string, any>) => Promise<void>;
         cancelDownload: (id: number) => void;
         removeDownload: (id: number) => void;
         clearCompleted: () => void;
@@ -129,11 +130,24 @@ export const useDownloadStore = create<DownloadState>()(
                     );
                     return cleanup || (() => { /* no-op */ });
                 },
-                openDownloadLink: (url, metadata) => {
+                openDownloadLink: async (url, metadata) => {
                     set({ pendingMetadata: metadata });
 
-                    if (url.includes('storage.chanomhub.com') && sdk.config.token) {
-                        const headers = { 'Authorization': `Bearer ${sdk.config.token}` };
+                    const headers = url.includes('storage.chanomhub.com') && sdk.config.token
+                        ? { 'Authorization': `Bearer ${sdk.config.token}` }
+                        : undefined;
+
+                    // Split archives (.7z.001/.002/...): download every part; the main
+                    // process merges them into the archive before extraction.
+                    if (isSplitArchiveUrl(url)) {
+                        const partUrls = await resolveArchivePartUrls(url, metadata?.apiDownloadId);
+                        if (partUrls.length > 1 && typeof window !== 'undefined' && window.electronAPI?.downloadParts) {
+                            ElectronDownloader.downloadParts(partUrls, headers);
+                            return;
+                        }
+                    }
+
+                    if (headers) {
                         ElectronDownloader.downloadFile(url, headers);
                     } else {
                         ElectronDownloader.openDownloadLink(url, null);

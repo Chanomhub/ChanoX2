@@ -198,6 +198,54 @@ test('HEAD 405 falls back to GET Range 0-0 for file info', async () => {
   }
 });
 
+test('split archive: parts merge into one .7z and the part files are removed', async () => {
+  const events = [];
+  const parts = {
+    '/Game.7z.001': Buffer.from('AAAA-part1-'),
+    '/Game.7z.002': Buffer.from('BBBB-part2-'),
+    '/Game.7z.003': Buffer.from('CCCC-part3'),
+  };
+  const srv = await startServer((req, res) => {
+    const body = parts[req.url];
+    if (!body) {
+      res.writeHead(404);
+      return res.end();
+    }
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { 'Content-Length': body.length });
+      return res.end();
+    }
+    res.writeHead(200, { 'Content-Length': body.length });
+    res.end(body);
+  });
+  try {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chanox2-dl-'));
+    const d = makeDownloader(dir, events);
+    await d.downloadParts(Object.keys(parts).map((u) => srvUrl(srv, u)), {});
+
+    assert.equal(
+      fs.readFileSync(path.join(dir, 'Game.7z'), 'utf-8'),
+      'AAAA-part1-BBBB-part2-CCCC-part3',
+    );
+    for (const name of Object.keys(parts)) {
+      assert.equal(fs.existsSync(path.join(dir, path.basename(name))), false, `${name} must be deleted`);
+    }
+    const started = events.find((e) => e[0] === 'download-started')[1];
+    assert.equal(started.filename, 'Game.7z');
+    assert.equal(
+      started.totalBytes,
+      Object.values(parts).reduce((n, b) => n + b.length, 0),
+    );
+    const complete = events.find((e) => e[0] === 'download-complete')[1];
+    assert.equal(complete.filename, 'Game.7z');
+    assert.equal(complete.path, path.join(dir, 'Game.7z'));
+    assert.equal(events.filter((e) => e[0] === 'download-error').length, 0);
+    assert.equal(d.activeDownloads.size, 0);
+  } finally {
+    srv.close();
+  }
+});
+
 function srvUrl(srv, p) {
   return `http://127.0.0.1:${srv.address().port}${p}`;
 }

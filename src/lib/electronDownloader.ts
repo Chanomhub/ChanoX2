@@ -42,6 +42,19 @@ export class ElectronDownloader {
     }
 
     /**
+     * Download every part of a split archive as one job; the main process
+     * merges the parts into the single archive and removes the part files.
+     */
+    static downloadParts(urls: string[], headers?: Record<string, string>) {
+        if (typeof window !== 'undefined' && window.electronAPI?.downloadParts) {
+            window.electronAPI.downloadParts(urls, headers);
+        } else {
+            console.warn('Electron API downloadParts not available, falling back to openDownloadLink');
+            this.openDownloadLink(urls[0], null);
+        }
+    }
+
+    /**
      * Setup download auto-capture listeners
      * This will automatically track ALL downloads from the browser
      * Returns a cleanup function to remove all listeners

@@ -522,6 +522,13 @@ ipcMain.on('cancel-download', (event, id) => {
     }
 });
 
+ipcMain.on('download-parts', (event, { urls, headers }) => {
+    console.log('[Main] Received download-parts request:', urls?.length, 'parts');
+    if (!parallelDownloader || !Array.isArray(urls) || urls.length === 0) return;
+    parallelDownloader.downloadDirectory = downloadDirectory;
+    parallelDownloader.downloadParts(urls, headers || {});
+});
+
 ipcMain.on('download-file', (event, { url, headers }) => {
     console.log('[Main] Received download-file request:', url);
     console.log('   Headers:', headers ? 'Present' : 'None');

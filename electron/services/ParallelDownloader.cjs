@@ -123,6 +123,149 @@ class ParallelDownloader {
     }
 
     /**
+     * Download a split archive (.7z.001/.002/...) as one job: parts land in
+     * the downloads folder, are merged into the single archive file, and the
+     * part files are removed. Progress reports against the summed size.
+     */
+    async downloadParts(urls, headers = {}) {
+        if (!Array.isArray(urls) || urls.length === 0) return;
+
+        const id = this.getNextId();
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        const downloadInfo = {
+            id,
+            url: urls[0],
+            headers,
+            controller,
+            status: 'downloading',
+            receivedBytes: 0,
+            totalBytes: 0,
+            startTime: Date.now(),
+            lastReportTime: Date.now(),
+            lastReceivedBytes: 0,
+            cancel: () => controller.abort(),
+            isPaused: () => false
+        };
+        this.activeDownloads.set(id, downloadInfo);
+
+        const partPaths = [];
+        try {
+            const archiveName = this.getFilenameFromUrl(urls[0]).replace(/\.\d{3}$/i, '');
+            const archivePath = path.join(this.downloadDirectory, archiveName);
+            downloadInfo.filename = archiveName;
+            downloadInfo.savePath = archivePath;
+
+            if (!fs.existsSync(this.downloadDirectory)) {
+                fs.mkdirSync(this.downloadDirectory, { recursive: true });
+            }
+
+            let totalBytes = 0;
+            for (const url of urls) {
+                totalBytes += await this.getContentLength(url, headers, signal);
+            }
+            downloadInfo.totalBytes = totalBytes;
+
+            if (this.win && !this.win.isDestroyed()) {
+                this.win.webContents.send('download-started', { id, filename: archiveName, totalBytes });
+            }
+
+            for (const url of urls) {
+                if (signal.aborted) break;
+                const partPath = path.join(this.downloadDirectory, this.getFilenameFromUrl(url));
+                await this.downloadPartStream(url, headers, partPath, downloadInfo, signal);
+                partPaths.push(partPath);
+            }
+            if (signal.aborted) throw new Error('Download cancelled');
+
+            await this.mergeFiles(partPaths, archivePath);
+            for (const partPath of partPaths) {
+                try { fs.unlinkSync(partPath); } catch (e) { /* best effort */ }
+            }
+
+            if (this.win && !this.win.isDestroyed()) {
+                this.win.webContents.send('download-complete', {
+                    id,
+                    path: archivePath,
+                    filename: archiveName
+                });
+            }
+            this.activeDownloads.delete(id);
+        } catch (error) {
+            for (const partPath of partPaths) {
+                try { fs.unlinkSync(partPath); } catch (e) { /* best effort */ }
+            }
+            if (this.win && !this.win.isDestroyed()) {
+                this.win.webContents.send('download-error', {
+                    id,
+                    error: signal.aborted ? 'Download cancelled' : error.message
+                });
+            }
+            this.activeDownloads.delete(id);
+        }
+    }
+
+    /** Content-Length of a URL (0 when unknown). */
+    async getContentLength(url, headers, signal) {
+        const res = await fetch(url, { method: 'HEAD', headers: { ...headers }, signal }).catch(() => null);
+        if (res && res.ok) {
+            const len = parseInt(res.headers.get('Content-Length') || '0', 10);
+            if (len > 0) return len;
+        }
+        return 0;
+    }
+
+    /** Stream one archive part to disk while feeding the shared progress info. */
+    async downloadPartStream(url, headers, savePath, info, signal) {
+        const res = await fetch(url, { headers, signal });
+        if (!res.ok) throw new Error(`Part download failed: HTTP ${res.status}`);
+        if (!res.body) throw new Error('Response body is empty');
+
+        const fileStream = fs.createWriteStream(savePath);
+        const reader = res.body.getReader();
+        try {
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (signal.aborted) {
+                    await reader.cancel();
+                    break;
+                }
+                if (!fileStream.write(Buffer.from(value))) {
+                    await new Promise((resolve) => fileStream.once('drain', resolve));
+                }
+                info.receivedBytes += value.length;
+                this.reportProgress(info);
+            }
+        } finally {
+            fileStream.end();
+            await new Promise((resolve) => fileStream.on('finish', resolve));
+        }
+    }
+
+    /** Concatenate the parts (in order) into the archive file. */
+    async mergeFiles(partPaths, archivePath) {
+        await new Promise((resolve, reject) => {
+            const out = fs.createWriteStream(archivePath);
+            out.on('error', reject);
+            out.on('finish', resolve);
+
+            const appendNext = (index) => {
+                if (index >= partPaths.length) {
+                    out.end();
+                    return;
+                }
+                const rs = fs.createReadStream(partPaths[index]);
+                rs.on('error', reject);
+                rs.on('end', () => appendNext(index + 1));
+                rs.pipe(out, { end: false });
+            };
+            appendNext(0);
+        });
+    }
+
+    /**
      * Parallel download implementation
      */
     async downloadParallel(info, chunkSize, signal) {

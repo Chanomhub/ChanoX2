@@ -112,6 +112,7 @@ export interface ElectronAPI {
 
     // Authenticated Download
     downloadFile: (url: string, headers?: Record<string, string>) => void;
+    downloadParts: (urls: string[], headers?: Record<string, string>) => void;
 
     // Mod Management
     installMod: (url: string, installPath: string, filename: string, headers?: Record<string, string>) => Promise<{ success: boolean; path?: string }>;
